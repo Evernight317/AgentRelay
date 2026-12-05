@@ -19,6 +19,13 @@
 - 已在 H2 MySQL 兼容模式实际执行 Flyway V1，创建任务、节点、事件、Outbox 和工具调用表。
 - 本阶段尚未实现业务接口，以上结果不代表可靠性测试已通过。
 
+### 2026-12-06：Python Worker 阶段
+
+- 在 `worker/.venv` 安装 editable 包及测试依赖。
+- 执行 `python -m pytest --basetemp=.pytest-tmp-review`：**42 passed in 14.40s**。
+- 覆盖 claim 204、API 字段、独立心跳、旧租约 409 停止、Checkpoint 恢复、失败一次后重试、审批、OpenAI 兼容客户端、AST 计算器、路径穿越与文件幂等。
+- 本阶段使用 pytest/respx/mock，尚未据此宣称真实 MySQL/RabbitMQ 或进程崩溃恢复已经通过。
+
 ## 后续必测矩阵
 
 - 相同租户、相同幂等键并发创建只产生一个任务。

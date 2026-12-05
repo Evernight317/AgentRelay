@@ -6,6 +6,7 @@ control-plane/target/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest-tmp*/
 .venv/
 worker/.venv/
 *.egg-info/
@@ -15,6 +16,8 @@ worker/.venv/
 .env.*
 !.env.example
 data/
+agentrelay-work/
+work/
 *.db
 *.log
 .pyre/
