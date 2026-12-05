@@ -45,6 +45,12 @@
 - Locust 2.48.0，10 用户、30 秒：POST 616、GET task 614、health 219，共 **1449 请求，0 失败**，聚合约 49.35 req/s；聚合 P95 28ms、P99 50ms。616 个负载任务随后全部排空：**616 SUCCEEDED / 0 FAILED**。这是单 Worker、demo 执行器的本机结果，不是容量规划。
 - Docker Desktop 因当前 Windows 未启用 `VirtualMachinePlatform` 且会话无管理员权限而未能启动；**没有宣称容器运行测试通过**。Compose v2.32.4 配置合并校验和全部部署 YAML 解析已通过。
 
+### 2026-12-06：GitHub Actions 真实服务容器
+
+- [Run 47546255536](https://github.com/Evernight317/AgentRelay/actions/runs/47546255536) 已完成且 overall conclusion 为 **success**。
+- `control-plane`、`worker`、`real-middleware-e2e` 三个 Job 全部 success。
+- E2E Job 使用 GitHub 托管 Linux、MySQL 8.4 与 RabbitMQ 3.13 服务容器，执行 basic/retry/approval/DAG，并在停止主 Worker 后运行一次真实崩溃恢复。
+
 ## 后续必测矩阵
 
 - 相同租户、相同幂等键并发创建只产生一个任务。

@@ -110,6 +110,7 @@ curl -N 'http://127.0.0.1:8080/api/v1/tasks/<task-id>/stream?after=0' \
 
 | 验证 | 实际结果 |
 | --- | --- |
+| GitHub Actions | [Run 47546255536](https://github.com/Evernight317/AgentRelay/actions/runs/47546255536)：Java、Python、真实中间件 E2E 三 Job 全通过 |
 | Java 控制面 | 21 tests，0 failure/error/skipped；`mvn package` 成功 |
 | Python Worker | 53 tests passed；含心跳、409、恢复、工具、Rabbit 与 telemetry |
 | 真实 MySQL 8.4 + RabbitMQ 3.13 | Flyway/readiness 成功；basic、retry、approval、四节点 DAG 全成功 |
@@ -117,7 +118,7 @@ curl -N 'http://127.0.0.1:8080/api/v1/tasks/<task-id>/stream?after=0' \
 | OTLP | 原生 Collector 实际收到 Java 与 Python Span；Worker HTTP 与执行 Span 共用 Trace ID |
 | Locust 本机冒烟 | 10 用户、30 秒、1449 请求、0 失败，聚合约 49.35 req/s；616 个任务最终全部成功 |
 
-故障时间包含 demo 剩余步骤、租约和退避，**不是生产 SLA**。Locust 测量的是本机 API 路径，**不是模型推理吞吐或容量承诺**。当前 Windows 会话无法启用 Docker Desktop 所需功能，因此原生中间件测试是真实执行的，Compose 仅完成配置解析；CI 另提供服务容器集成流程。
+故障时间包含 demo 剩余步骤、租约和退避，**不是生产 SLA**。Locust 测量的是本机 API 路径，**不是模型推理吞吐或容量承诺**。当前 Windows 会话无法启用 Docker Desktop 所需功能，因此原生中间件测试是真实执行的，Compose 仅完成配置解析；GitHub Actions 已在 Linux 的 MySQL/RabbitMQ 服务容器上通过四组场景及一次崩溃恢复。
 
 ## 明确的可靠性边界
 
@@ -137,6 +138,7 @@ curl -N 'http://127.0.0.1:8080/api/v1/tasks/<task-id>/stream?after=0' \
 - [测试、故障与实测结果](docs/testing.md)
 - [Worker 配置与执行器 SPI](worker/README.md)
 - [负载实验](loadtest/README.md)
+- [简历与面试使用说明](docs/resume-guide.md)
 - [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
 ## 技术栈
