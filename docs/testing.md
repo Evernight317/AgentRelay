@@ -33,6 +33,17 @@
 - 在 D 盘运行 `otelcol-contrib 0.120.1`，通过真实 OTLP/HTTP 发送 Worker Span；Collector 日志确认收到 `agentrelay.otlp.smoke`，包含 `agentrelay.task_id` 和 `agentrelay.worker_id`。
 - 该 OTLP 测试只证明导出链路；尚未宣称 Jaeger UI、控制面 Trace 或完整跨进程父子 Trace 已验证。
 
+### 2026-12-06：真实 MySQL/RabbitMQ 端到端与故障注入
+
+- 控制面回归：上下文 1 + API/可靠性 18 + Outbox 2，共 **21 tests，0 failures/errors/skipped**；新增断言保证 Outbox 只装 `NODE_READY` 唤醒提示。
+- Worker 回归：**53 passed in 15.29s**。
+- 使用原生 MySQL 8.4.0（127.0.0.1:13306）、RabbitMQ 3.13.7（5673）、Python Worker 和真实 Flyway migration 启动，readiness 为 UP。
+- `basic / retry / approval / dag` 四组均 SUCCEEDED；事件数分别为 9 / 12 / 13 / 27，均从 1 连续递增；retry 与 approval 节点均为 2 attempts，DAG 四节点全部成功。
+- 修复 Windows venv 启动器只杀父进程的问题，故障脚本改为对**自己拥有的精确 PID 进程树**执行强制终止，并保留日志。重新进行 3 次崩溃恢复，全部 `attempts=2`、SUCCEEDED、39 个连续事件；kill-to-success 为 **9.531 / 10.078 / 10.141 秒**。
+- 上述时间包含 30 步 demo 剩余执行、2 秒租约和重试退避，不是纯 Reaper 延迟或 SLA。首次遗留 Worker 导致的 `attempts=1` 结果未计为通过。
+- Prometheus 实际暴露 claim/recovery/outbox 计数。原生 `otelcol-contrib 0.120.1` 收到 Java `agentrelay-control-plane` 与 Python `agentrelay-worker` Span，Worker 的 HTTP Span 与 `agentrelay.node.run_once` 具有相同 Trace ID。
+- Docker Desktop 因当前 Windows 未启用 `VirtualMachinePlatform` 且会话无管理员权限而未能启动；**没有宣称容器运行测试通过**。Compose v2.32.4 配置合并校验和全部部署 YAML 解析已通过。
+
 ## 后续必测矩阵
 
 - 相同租户、相同幂等键并发创建只产生一个任务。

@@ -15,12 +15,28 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+  mvc:
+    problemdetails:
+      enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    publisher-returns: true
 
 server:
   port: 8080
   shutdown: graceful
 
 management:
+  tracing:
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:0.0}
+  otlp:
+    tracing:
+      endpoint: ${MANAGEMENT_OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
   endpoints:
     web:
       exposure:
@@ -42,7 +58,9 @@ agentrelay:
   messaging:
     enabled: false
     exchange: agentrelay.execution
+    queue: agentrelay.node.ready
     routing-key: node.ready
+    publish-delay-ms: 1000
 
 ---
 spring:
