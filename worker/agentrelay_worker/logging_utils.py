@@ -34,6 +34,11 @@ def configure_logging(level: str = "INFO") -> None:
     handler.setFormatter(JsonFormatter())
     root.addHandler(handler)
     root.setLevel(level.upper())
+    # Poll/heartbeat request logs otherwise drown the structured lifecycle events.
+    # AgentRelay's own logger still honors LOG_LEVEL; use explicit HTTP debugging
+    # configuration only when diagnosing a transport problem.
+    for noisy_logger in ("httpx", "httpcore", "pika"):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
 
 
 def log_event(

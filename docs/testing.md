@@ -42,6 +42,7 @@
 - 修复 Windows venv 启动器只杀父进程的问题，故障脚本改为对**自己拥有的精确 PID 进程树**执行强制终止，并保留日志。重新进行 3 次崩溃恢复，全部 `attempts=2`、SUCCEEDED、39 个连续事件；kill-to-success 为 **9.531 / 10.078 / 10.141 秒**。
 - 上述时间包含 30 步 demo 剩余执行、2 秒租约和重试退避，不是纯 Reaper 延迟或 SLA。首次遗留 Worker 导致的 `attempts=1` 结果未计为通过。
 - Prometheus 实际暴露 claim/recovery/outbox 计数。原生 `otelcol-contrib 0.120.1` 收到 Java `agentrelay-control-plane` 与 Python `agentrelay-worker` Span，Worker 的 HTTP Span 与 `agentrelay.node.run_once` 具有相同 Trace ID。
+- Locust 2.48.0，10 用户、30 秒：POST 616、GET task 614、health 219，共 **1449 请求，0 失败**，聚合约 49.35 req/s；聚合 P95 28ms、P99 50ms。616 个负载任务随后全部排空：**616 SUCCEEDED / 0 FAILED**。这是单 Worker、demo 执行器的本机结果，不是容量规划。
 - Docker Desktop 因当前 Windows 未启用 `VirtualMachinePlatform` 且会话无管理员权限而未能启动；**没有宣称容器运行测试通过**。Compose v2.32.4 配置合并校验和全部部署 YAML 解析已通过。
 
 ## 后续必测矩阵

@@ -18,6 +18,7 @@ worker/.venv/
 data/
 agentrelay-work/
 work/
+loadtest/results/
 *.db
 *.log
 .pyre/

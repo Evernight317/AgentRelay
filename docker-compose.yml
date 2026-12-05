@@ -1,0 +1,78 @@
+name: agentrelay
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: agentrelay
+      MYSQL_USER: agentrelay
+      MYSQL_PASSWORD: agentrelay
+      MYSQL_ROOT_PASSWORD: local-root-only
+    ports:
+      - "13306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-plocal-root-only"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  control-plane:
+    build: ./control-plane
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql,rabbit
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: agentrelay
+      MYSQL_USER: agentrelay
+      MYSQL_PASSWORD: agentrelay
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+      AGENTRELAY_SECURITY_WORKER_TOKEN: dev-worker-token
+    ports:
+      - "8080:8080"
+
+  worker:
+    build: ./worker
+    depends_on:
+      - control-plane
+    environment:
+      CONTROL_PLANE_URL: http://control-plane:8080
+      WORKER_TOKEN: dev-worker-token
+      WORKER_ID: worker-01
+      SUPPORTED_TYPES: demo
+      POLL_INTERVAL: 0.5
+      LEASE_SECONDS: 30
+      HEARTBEAT_INTERVAL: 5
+      DEMO_STEP_DELAY: 0.2
+      WORKER_WORK_DIR: /work
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2f
+      RABBITMQ_QUEUE: agentrelay.node.ready
+    volumes:
+      - worker-data:/work
+
+volumes:
+  mysql-data:
+  rabbit-data:
+  worker-data:
