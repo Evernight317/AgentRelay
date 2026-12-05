@@ -26,6 +26,13 @@
 - 覆盖 claim 204、API 字段、独立心跳、旧租约 409 停止、Checkpoint 恢复、失败一次后重试、审批、OpenAI 兼容客户端、AST 计算器、路径穿越与文件幂等。
 - 本阶段使用 pytest/respx/mock，尚未据此宣称真实 MySQL/RabbitMQ 或进程崩溃恢复已经通过。
 
+### 2026-12-06：RabbitMQ 唤醒与 OpenTelemetry
+
+- 安装 `.[test,telemetry,rabbit]` 后独立执行完整 Worker 测试：**53 passed in 16.81s**。
+- 新增 9 个 RabbitMQ 测试：无 URL 禁用、ack→wake、重复消息不直接执行、可唤醒轮询、周期兜底、重连退避、密码不进入日志及 main 生命周期。
+- 在 D 盘运行 `otelcol-contrib 0.120.1`，通过真实 OTLP/HTTP 发送 Worker Span；Collector 日志确认收到 `agentrelay.otlp.smoke`，包含 `agentrelay.task_id` 和 `agentrelay.worker_id`。
+- 该 OTLP 测试只证明导出链路；尚未宣称 Jaeger UI、控制面 Trace 或完整跨进程父子 Trace 已验证。
+
 ## 后续必测矩阵
 
 - 相同租户、相同幂等键并发创建只产生一个任务。

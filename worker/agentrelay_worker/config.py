@@ -33,6 +33,8 @@ class WorkerConfig:
     openai_api_key: str | None = None
     openai_base_url: str | None = None
     openai_model: str | None = None
+    rabbitmq_url: str | None = None
+    rabbitmq_queue: str = "agentrelay.node.ready"
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "WorkerConfig":
@@ -70,6 +72,9 @@ class WorkerConfig:
             openai_api_key=_optional(env, "OPENAI_API_KEY"),
             openai_base_url=_optional(env, "OPENAI_BASE_URL"),
             openai_model=_optional(env, "OPENAI_MODEL"),
+            rabbitmq_url=_optional(env, "RABBITMQ_URL"),
+            rabbitmq_queue=env.get("RABBITMQ_QUEUE", "").strip()
+            or "agentrelay.node.ready",
         )
 
     @property

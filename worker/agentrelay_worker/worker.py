@@ -20,6 +20,7 @@ from .errors import (
 from .executors.base import ExecutorRegistry
 from .logging_utils import log_event
 from .models import Claim
+from .telemetry import set_worker_span_attributes, worker_span
 
 logger = logging.getLogger(__name__)
 
@@ -123,11 +124,18 @@ class Worker:
         self.config = config
         self.executors = executors
         self._stop = threading.Event()
+        self._poll_wakeup = threading.Event()
         self._active_lock = threading.Lock()
         self._active_context: LeaseExecutionContext | None = None
 
+    def wake(self) -> None:
+        """Coalesce RabbitMQ hints into an interruptible polling wake-up."""
+
+        self._poll_wakeup.set()
+
     def request_stop(self) -> None:
         self._stop.set()
+        self._poll_wakeup.set()
         with self._active_lock:
             context = self._active_context
         if context is not None:
@@ -148,12 +156,18 @@ class Worker:
                 log_event(logger, logging.ERROR, "claim_failed", error=str(exc))
                 claimed = False
             if not claimed:
-                self._stop.wait(self.config.poll_interval)
+                # Periodic polling remains authoritative. RabbitMQ only sets this
+                # event, so duplicates coalesce into harmless extra empty claims.
+                self._poll_wakeup.wait(self.config.poll_interval)
+                self._poll_wakeup.clear()
         log_event(logger, logging.INFO, "worker_stopped", workerId=self.config.worker_id)
 
     def run_once(self) -> bool:
-        """Claim and execute at most one node; return whether a node was claimed."""
+        """Claim and execute at most one node inside an optional trace span."""
+        with worker_span("agentrelay.node.run_once"):
+            return self._run_once()
 
+    def _run_once(self) -> bool:
         claim = self.client.claim(
             self.config.worker_id,
             self.config.supported_types,
@@ -163,6 +177,15 @@ class Worker:
             return False
 
         fields = _claim_fields(self.config, claim)
+        set_worker_span_attributes({
+            "agentrelay.task_id": claim.task_id,
+            "agentrelay.node_id": claim.node_id,
+            "agentrelay.node_key": claim.node_key,
+            "agentrelay.node_type": claim.node_type,
+            "agentrelay.worker_id": self.config.worker_id,
+            "agentrelay.fencing_token": claim.fencing_token,
+            "agentrelay.attempt": claim.attempt,
+        })
         log_event(logger, logging.INFO, "node_claimed", **fields)
         context = LeaseExecutionContext(self.client, self.config, claim, self._stop)
         with self._active_lock:

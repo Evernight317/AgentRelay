@@ -9,7 +9,7 @@
 ```powershell
 cd D:\tool\work\AgentRelay\worker
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe -m pip install -e ".[test,telemetry,rabbit]"
 
 $env:CONTROL_PLANE_URL = "http://127.0.0.1:8080"
 $env:WORKER_TOKEN = "控制面配置的内部 Worker 令牌"
@@ -33,6 +33,30 @@ $env:SUPPORTED_TYPES = "demo"
 | `HEARTBEAT_INTERVAL` | `10.0` | 独立心跳线程的间隔，必须小于租约秒数 |
 | `DEMO_STEP_DELAY` | `0.2` | demo 每步的协作式等待秒数，可设为 `0` |
 | `WORKER_WORK_DIR` | `agentrelay-work` | 使用文件工具时允许访问的工作目录 |
+| `RABBITMQ_URL` | 未设置 | 可选 AMQP 连接 URL；只有设置后才启动唤醒消费者 |
+| `RABBITMQ_QUEUE` | `agentrelay.node.ready` | 控制面 Outbox 发布 `node.ready` 的目标队列 |
+
+### 可选 OpenTelemetry
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[test,telemetry]"
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+$env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
+```
+
+启用后会为每次 `run_once` 创建执行 Span、记录 task/node/worker/fencing token 属性，自动插桩 httpx，并在 JSON 日志中加入 `traceId`/`spanId`。未设置 OTLP endpoint 时不启用导出；设置 endpoint 但未安装 `telemetry` extra 会明确报配置错误。
+
+### 可选 RabbitMQ 唤醒
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[test,telemetry,rabbit]"
+$env:RABBITMQ_URL = "amqp://guest:guest@127.0.0.1:5673/%2f"
+$env:RABBITMQ_QUEUE = "agentrelay.node.ready"
+```
+
+仅设置 `RABBITMQ_URL` 后才启动独立后台消费者；未设置时不导入 pika，Worker 只使用周期轮询。队列需与控制面 `rabbit` profile 的 durable queue/binding 配置一致。连接或消费异常会在后台按 0.5～5 秒指数退避重连，日志不会输出连接 URL 或其中的密码。
+
+消费者收到控制面 Outbox 的 `node.ready` 后只执行 `basic_ack`，然后唤醒一次轮询/claim；**不会根据消息体直接执行节点**。即使 ack 后、唤醒前进程崩溃，周期轮询仍会兜底。RabbitMQ 发布和消费都是至少一次语义，重复消息可能合并为一次唤醒，也可能造成额外的空 claim，均为正常情况。数据库中的原子 claim、fencing token 和状态检查负责逻辑去重，RabbitMQ 消息不是任务事实数据源。
 
 ## 执行器
 
@@ -97,12 +121,13 @@ cd D:\tool\work\AgentRelay\worker
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-测试使用 pytest、respx 和 mock，不依赖真实控制面或 LLM，覆盖 204、请求字段、旧租约 409 停止、Checkpoint 恢复、`fail_once`、审批等待、AST 拒绝、路径穿越以及文件写入哈希和幂等重放。
+测试使用 pytest、respx 和 mock，不依赖真实控制面、RabbitMQ 或 LLM，覆盖 204、请求字段、旧租约 409 停止、Checkpoint 恢复、`fail_once`、审批等待、AST 拒绝、路径穿越、文件写入哈希和幂等重放，以及 Rabbit ack+wake、重复消息、退避重连和无 URL 禁用。
 
 ## 可靠性边界
 
 - 控制面仍是租约和状态迁移的唯一事实来源；Worker 不用本地时钟判断租约是否合法。
 - 不使用 Celery，也没有 Celery 自动重试。可重试失败由 fail API 明确上报，恢复由控制面决定。
 - 语义是至少一次执行，**不声称 exactly-once**。崩溃可能发生在副作用之后、结果上报之前。
+- RabbitMQ 唤醒同样至少一次且可重复；Worker 不信任消息体，只有控制面原子 claim 能启动节点执行，周期轮询在消息丢失或连接故障时兜底。
 - 工具幂等只减少重复副作用；非幂等外部系统必须接受业务幂等键，结果未知时需要人工处理。
 - 心跳的普通网络错误会记录并在下个间隔重试；409/租约冲突会停止协作式执行。complete 请求结果未知时不会再调用 fail 制造第二次状态提交。

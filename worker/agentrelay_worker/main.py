@@ -11,6 +11,8 @@ from .config import WorkerConfig
 from .errors import ConfigurationError
 from .executors import DemoExecutor, ExecutorRegistry, OpenAIExecutor
 from .logging_utils import configure_logging, log_event
+from .rabbit import RabbitWakeListener, build_rabbit_listener
+from .telemetry import configure_telemetry
 from .worker import Worker
 
 logger = logging.getLogger(__name__)
@@ -44,15 +46,20 @@ def main() -> int:
     configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
     try:
         config = WorkerConfig.from_env()
+        configure_telemetry(config.worker_id)
         executors = build_executor_registry(config)
     except ConfigurationError as exc:
         log_event(logger, logging.ERROR, "configuration_error", error=str(exc))
         return 2
 
     worker: Worker | None = None
+    listener: RabbitWakeListener | None = None
     try:
         with ControlPlaneClient(config.control_plane_url, config.worker_token) as client:
             worker = Worker(client, config, executors)
+            listener = build_rabbit_listener(config, worker.wake)
+            if listener is not None:
+                listener.start()
 
             def handle_signal(signum: int, _frame: object) -> None:
                 log_event(logger, logging.INFO, "shutdown_signal", signal=signum)
@@ -63,7 +70,12 @@ def main() -> int:
             signal.signal(signal.SIGTERM, handle_signal)
             worker.run_forever()
             return 0
+    except ConfigurationError as exc:
+        log_event(logger, logging.ERROR, "configuration_error", error=str(exc))
+        return 2
     finally:
+        if listener is not None:
+            listener.stop()
         executors.close()
 
 
