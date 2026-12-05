@@ -1,0 +1,29 @@
+# Java
+control-plane/target/
+*.class
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+worker/.venv/
+*.egg-info/
+
+# Runtime state and secrets
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.log
+.pyre/
+
+# IDEs and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Load-test output
+loadtest/results/

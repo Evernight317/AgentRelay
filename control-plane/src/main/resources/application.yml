@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: agentrelay-control-plane
+  datasource:
+    url: jdbc:h2:file:./data/agentrelay;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    username: agentrelay
+    password: agentrelay
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+agentrelay:
+  security:
+    api-keys:
+      dev-api-key: local
+    worker-token: dev-worker-token
+  execution:
+    default-lease-seconds: 30
+    max-lease-seconds: 120
+    recovery-scan-delay-ms: 1000
+  messaging:
+    enabled: false
+    exchange: agentrelay.execution
+    routing-key: node.ready
+
+---
+spring:
+  config:
+    activate:
+      profile: mysql
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:agentrelay}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${MYSQL_USER:agentrelay}
+    password: ${MYSQL_PASSWORD:agentrelay}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+---
+spring:
+  config:
+    activate:
+      profile: rabbit
+agentrelay:
+  messaging:
+    enabled: true
